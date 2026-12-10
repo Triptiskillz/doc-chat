@@ -1,0 +1,14 @@
+{
+  "name": "doc-chat",
+  "private": true,
+  "workspaces": ["apps/api", "apps/web"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
+    "db:up": "docker compose up -d db",
+    "test": "npm test -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api && npx -w apps/web tsc --noEmit"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
