@@ -17,13 +17,17 @@ export function createApp() {
 
   // The web app proxies /api to this server, so requests are same-origin and need no CORS.
   // Reject cross-site state-changing requests as a CSRF backstop on top of SameSite=Lax cookies.
+  // The Next proxy rewrites Host to the API's address and passes the browser's host in
+  // X-Forwarded-Host (overwriting any client value), so compare the Origin's host to that.
   app.use((req, res, next) => {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
     const origin = req.get("origin");
-    if (origin && origin !== config.WEB_ORIGIN && !origin.startsWith(`${req.protocol}://${req.get("host")}`)) {
-      return res.status(403).json({ error: "Cross-site request blocked" });
-    }
-    next();
+    if (!origin || origin === config.WEB_ORIGIN) return next();
+    let originHost: string;
+    try { originHost = new URL(origin).host; } catch { return res.status(403).json({ error: "Cross-site request blocked" }); }
+    const forwarded = req.get("x-forwarded-host")?.split(",")[0]?.trim();
+    if (originHost === forwarded || originHost === req.get("host")) return next();
+    return res.status(403).json({ error: "Cross-site request blocked" });
   });
 
   app.get("/api/health", (_req, res) => res.json({ ok: true }));

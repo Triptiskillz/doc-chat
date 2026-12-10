@@ -88,6 +88,15 @@ describe("auth", () => {
     const res = await alice.post("/api/conversations").set("Origin", "https://evil.example");
     expect(res.status).toBe(403);
   });
+  it("allows same-origin writes arriving through the web proxy on any host/port", async () => {
+    // Regression: Next's rewrite proxy sets Host to the API address and the browser's host in
+    // X-Forwarded-Host. The first version compared Origin to Host and blocked every real request
+    // whenever the web app wasn't on exactly WEB_ORIGIN.
+    const ok = await alice.post("/api/conversations").set("Origin", "http://localhost:3002").set("X-Forwarded-Host", "localhost:3002");
+    expect(ok.status).toBe(201);
+    const spoof = await alice.post("/api/conversations").set("Origin", "https://evil.example").set("X-Forwarded-Host", "localhost:3002");
+    expect(spoof.status).toBe(403);
+  });
 });
 
 describe("documents, versions, isolation and deletion", () => {
