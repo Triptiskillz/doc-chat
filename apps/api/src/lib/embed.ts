@@ -1,10 +1,12 @@
-import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 import { config } from "../config.js";
 
 /**
  * Embeddings run locally (ONNX, CPU). Document text never leaves this server to be
  * embedded, and there is no second AI vendor to trust with users' files.
  */
+if (process.env.MODEL_CACHE_DIR) env.cacheDir = process.env.MODEL_CACHE_DIR;
+
 let extractor: Promise<FeatureExtractionPipeline> | null = null;
 
 function getExtractor(): Promise<FeatureExtractionPipeline> {

@@ -29,7 +29,7 @@ services:
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
       WEB_ORIGIN: http://localhost:3000
     volumes:
-      - models:/app/apps/api/node_modules/@huggingface/transformers/.cache
+      - models:/models
     depends_on:
       db:
         condition: service_healthy
@@ -41,7 +41,7 @@ services:
       args:
         API_URL: http://api:4000
     ports:
-      - "3000:3000"
+      - "${WEB_PORT:-3000}:3000"
     depends_on:
       - api
 
