@@ -59,6 +59,11 @@ describe("local model citations", () => {
     expect(r.srcs.every((s) => s.quotes.length === 0)).toBe(true);
   });
 
+  it("trims unusual spaces before a marker", () => {
+    const r = run(["Approved by a Manager\u202f[S1.L3]."]);
+    expect(r.segments[0]).toEqual({ text: "Approved by a Manager", citations: [1] });
+  });
+
   it("leaves ordinary brackets alone", () => {
     const r = run(["See clause [4] and [note]", " here."]);
     expect(r.streamed).toBe("See clause [4] and [note] here.");

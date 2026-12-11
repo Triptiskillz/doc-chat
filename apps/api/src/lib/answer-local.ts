@@ -84,7 +84,8 @@ export function createCitationParser(sources: SourceRef[], chunks: RetrievedChun
 
   const handleMarker = (inner: string) => {
     // The saved answer shouldn't keep the space the model puts before "[".
-    if (current) current.text = current.text.replace(/[ \t]+$/, "");
+    // Any horizontal whitespace, including the narrow no-break spaces some models emit.
+    if (current) current.text = current.text.replace(/[^\S\n]+$/, "");
     for (const m of inner.matchAll(/S(\d+)(?:\.L(\d+))?/gi)) cite(Number(m[1]), m[2] ? Number(m[2]) : null);
   };
 
@@ -204,7 +205,7 @@ export async function streamAnswerOpenAICompatible(args: {
     res = await fetch(`${config.LLM_BASE_URL.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.LLM_API_KEY}` },
-      body: JSON.stringify({ model: config.LLM_MODEL, messages, stream: true, temperature: 0, max_tokens: 4000 }),
+      body: JSON.stringify({ model: config.LLM_MODEL, messages, stream: true, temperature: 0, max_tokens: 8000 }),
       signal,
     });
   } catch (err) {

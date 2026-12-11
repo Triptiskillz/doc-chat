@@ -7,7 +7,7 @@ it says so instead of guessing.
 Next.js 16 + Tailwind 4 frontend, Express 5 backend, all TypeScript. Postgres + pgvector for storage
 and search, a local embedding model, and either Claude (Opus 5.5) or a local model (via Ollama) for answers.
 
-**Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway, answering with Llama 3.3 70B via Groq)
+**Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway, answering with gpt-oss-120b via Groq)
 
 ## Run it
 
@@ -20,7 +20,7 @@ docker compose up --build
 ```
 
 **Or use a free API (Groq):** get a key at console.groq.com, then in `.env` set
-`LLM_PROVIDER=openai_compatible` and `LLM_API_KEY=<key>` (model `llama-3.3-70b-versatile` by default).
+`LLM_PROVIDER=openai_compatible` and `LLM_API_KEY=<key>` (model `openai/gpt-oss-120b` by default).
 Any other OpenAI-compatible API works by also setting `LLM_BASE_URL` and `LLM_MODEL`.
 
 **Or run fully local (no API key, nothing leaves your machine):**

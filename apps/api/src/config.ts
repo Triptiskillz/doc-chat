@@ -13,7 +13,7 @@ const schema = z.object({
   LLM_PROVIDER: z.enum(["anthropic", "ollama", "openai_compatible"]).default("anthropic"),
   LLM_BASE_URL: z.string().default("https://api.groq.com/openai/v1"),
   LLM_API_KEY: z.string().optional(),
-  LLM_MODEL: z.string().default("llama-3.3-70b-versatile"),
+  LLM_MODEL: z.string().default("openai/gpt-oss-120b"),
   OLLAMA_URL: z.string().default("http://localhost:11434"),
   OLLAMA_MODEL: z.string().default("qwen2.5:14b"),
   EMBEDDING_MODEL: z.string().default("Xenova/bge-small-en-v1.5"),
