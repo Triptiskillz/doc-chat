@@ -100,6 +100,32 @@ Each answer gets a status the UI shows:
 - **stale**: a document it used has since been replaced
 - **redacted**: a document it quoted was deleted
 
+## Measuring accuracy
+
+`apps/api/eval/` generates test documents and checks answers against known facts:
+
+```bash
+npm run eval -w apps/api                # retrieval only: is the right passage among what the model sees?
+npm run eval -w apps/api -- --answers   # also answer with the configured model and grade the answers
+```
+
+The set is a 4-page handbook PDF (a 45-row salary table spanning pages, running headers and
+footers, a leave table) plus distractors that reuse the same words for different things: a sales
+compensation plan with its own grades and bonus percentages, a travel policy with a different meal
+allowance, a contractor agreement with a different notice period, and a 60-section operations manual
+full of numbers. 19 questions, two of which must come back "not found".
+
+| Model | Right passage found | Correct answers | Cites the line holding the answer |
+|---|---|---|---|
+| gpt-oss-120b (Groq, live demo) | 17/17 | 19/19 | 17/17 |
+| qwen2.5:14b (local, Ollama) | 17/17 | 19/19 | 17/17 |
+
+Running it found two real bugs before they reached users: gpt-oss writes citations as `【S1.L2】` and adds
+markdown, so its answers were shown with raw markers and flagged as uncited (citations 3/17 before the
+fix), and Groq's free tier (8,000 tokens/minute) failed most questions asked in quick succession (now
+retried after the reset time, with a fallback model). The set is synthetic and small; real user
+documents will find failures it doesn't.
+
 ## How each user concern is handled
 
 | What users told us | What the app does |
