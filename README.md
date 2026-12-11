@@ -7,6 +7,8 @@ it says so instead of guessing.
 Next.js 16 + Tailwind 4 frontend, Express 5 backend, all TypeScript. Postgres + pgvector for storage
 and search, a local embedding model, and either Claude (Opus 5.5) or a local model (via Ollama) for answers.
 
+**Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway with Claude)
+
 ## Run it
 
 You need Docker, plus either an Anthropic API key or a local model.
