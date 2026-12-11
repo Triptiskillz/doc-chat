@@ -14,6 +14,10 @@ const schema = z.object({
   LLM_BASE_URL: z.string().default("https://api.groq.com/openai/v1"),
   LLM_API_KEY: z.string().optional(),
   LLM_MODEL: z.string().default("openai/gpt-oss-120b"),
+  // Used when LLM_MODEL is rate-limited or unavailable. Empty string disables it.
+  LLM_FALLBACK_MODEL: z.string().default("openai/gpt-oss-20b"),
+  // For reasoning models that accept it (e.g. gpt-oss): low | medium | high. Unset = provider default.
+  LLM_REASONING_EFFORT: z.enum(["low", "medium", "high"]).optional(),
   OLLAMA_URL: z.string().default("http://localhost:11434"),
   OLLAMA_MODEL: z.string().default("qwen2.5:14b"),
   EMBEDDING_MODEL: z.string().default("Xenova/bge-small-en-v1.5"),

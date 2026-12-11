@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCitationParser, formatPassages } from "../src/lib/answer-local.js";
+import { createCitationParser, formatPassages, parseDuration } from "../src/lib/answer-local.js";
 import type { AnswerEvent, SourceRef } from "../src/lib/answer.js";
 import type { RetrievedChunk } from "../src/lib/retrieval.js";
 
@@ -62,6 +62,22 @@ describe("local model citations", () => {
   it("trims unusual spaces before a marker", () => {
     const r = run(["Approved by a Manager\u202f[S1.L3]."]);
     expect(r.segments[0]).toEqual({ text: "Approved by a Manager", citations: [1] });
+  });
+
+  it("accepts 【】 citations and strips markdown bold (gpt-oss style)", () => {
+    const r = run(["The limit is **€200**【S1", ".L3】."]);
+    expect(r.segments[0]).toEqual({ text: "The limit is €200", citations: [1] });
+    expect(r.srcs[0]!.quotes).toEqual(["Paris | €200"]);
+    expect(r.streamed).not.toMatch(/[【】*]/);
+  });
+
+  it("parses rate-limit reset times", () => {
+    expect(parseDuration("36.997s")).toBeCloseTo(36.997);
+    expect(parseDuration("1m2.5s")).toBeCloseTo(62.5);
+    expect(parseDuration("450ms")).toBeCloseTo(0.45);
+    expect(parseDuration("12")).toBe(12);
+    expect(parseDuration("12m57.6s")).toBeCloseTo(777.6);
+    expect(parseDuration(null)).toBeNull();
   });
 
   it("leaves ordinary brackets alone", () => {
