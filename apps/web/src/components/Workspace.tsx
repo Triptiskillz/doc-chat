@@ -1,13 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError, type Conversation, type DocumentItem, type User } from "@/lib/api";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { ChatView } from "./ChatView";
+import { DialogProvider, useDialog } from "./Dialog";
 
 export function Workspace() {
+  return <DialogProvider><WorkspaceInner /></DialogProvider>;
+}
+
+function WorkspaceInner() {
   const router = useRouter();
+  const dialog = useDialog();
+  const accountMenu = useRef<HTMLDetailsElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -54,7 +61,14 @@ export function Workspace() {
   }
 
   async function deleteChat(id: string) {
-    if (!confirm("Delete this conversation?")) return;
+    const title = conversations.find((c) => c.id === id)?.title;
+    const ok = await dialog.confirm({
+      title: "Delete this conversation?",
+      message: title ? <>&ldquo;{title}&rdquo; and all its messages will be permanently deleted.</> : "All its messages will be permanently deleted.",
+      confirmLabel: "Delete conversation",
+      danger: true,
+    });
+    if (!ok) return;
     try {
       await api.deleteConversation(id);
       if (activeId === id) setActiveId(null);
@@ -68,7 +82,15 @@ export function Workspace() {
   }
 
   async function deleteAccount() {
-    if (!confirm("Delete your account? Every document, extracted passage and conversation will be permanently deleted. This cannot be undone.")) return;
+    accountMenu.current?.removeAttribute("open");
+    const typed = await dialog.prompt({
+      title: "Delete your account?",
+      label: "Every document, all text taken from them and every conversation will be permanently deleted. This can't be undone. To confirm, type DELETE.",
+      confirmLabel: "Delete account",
+      danger: true,
+      mustMatch: "DELETE",
+    });
+    if (typed !== "DELETE") return;
     try { await api.deleteAccount(); router.replace("/signup"); } catch (err) { onAuthError(err); }
   }
 
@@ -79,7 +101,7 @@ export function Workspace() {
       <aside className="flex w-80 shrink-0 flex-col border-r border-stone-200 bg-white">
         <div className="flex items-center justify-between border-b border-stone-200 px-4 py-3">
           <span className="font-semibold tracking-tight">DocChat</span>
-          <details className="relative">
+          <details ref={accountMenu} className="relative">
             <summary className="cursor-pointer list-none rounded px-2 py-1 text-xs text-stone-600 hover:bg-stone-100">{user.email} ▾</summary>
             <div className="absolute right-0 z-10 mt-1 w-48 rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg">
               <button onClick={logout} className="block w-full px-3 py-1.5 text-left hover:bg-stone-100">Sign out</button>

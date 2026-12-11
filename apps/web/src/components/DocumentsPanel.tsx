@@ -2,6 +2,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 import { api, type DocumentItem, type Version } from "@/lib/api";
+import { useDialog } from "./Dialog";
 
 const ACCEPT = ".pdf,.docx,.txt,.md,.markdown,.csv";
 const MAX_MB = 25;
@@ -29,6 +30,7 @@ export function DocumentsPanel(props: {
   onError: (err: unknown) => void;
 }) {
   const { documents, scope, setScope, onChange, onError } = props;
+  const dialog = useDialog();
   const fileInput = useRef<HTMLInputElement>(null);
   const versionInput = useRef<HTMLInputElement>(null);
   const [versionTarget, setVersionTarget] = useState<string | null>(null);
@@ -50,11 +52,18 @@ export function DocumentsPanel(props: {
       // If a document with the same file name exists, a new upload is most likely a newer version of it.
       const sameName = documents.find((d) => d.versions[0]?.filename === f.name);
       try {
-        if (sameName && confirm(`"${sameName.title}" already exists. Upload "${f.name}" as a new version of it?\n\nOK = new version (answers will only use the new one)\nCancel = keep both as separate documents`)) {
-          await api.uploadVersion(sameName.id, f);
-        } else {
-          await api.upload(f);
-        }
+        const choice = sameName
+          ? await dialog.choose({
+              title: `"${sameName.title}" already exists`,
+              message: <>You&apos;re uploading <span className="font-medium text-stone-800">{f.name}</span>. Is it a newer version of that document?</>,
+              choices: [
+                { value: "version", label: "Upload as a new version", description: "Answers will only use the new version. The old version's text is deleted.", tone: "primary" },
+                { value: "separate", label: "Keep both as separate documents", description: "Both stay searchable." },
+              ],
+            })
+          : "separate";
+        if (choice === "version") await api.uploadVersion(sameName!.id, f);
+        else if (choice === "separate") await api.upload(f);
       } catch (err) { onError(err); }
     }
     setBusy(false);
@@ -71,13 +80,25 @@ export function DocumentsPanel(props: {
   }
 
   async function rename(d: DocumentItem) {
-    const title = prompt("Rename document", d.title)?.trim();
+    const title = await dialog.prompt({ title: "Rename document", label: "Title", defaultValue: d.title, confirmLabel: "Rename" });
     if (!title || title === d.title) return;
     try { await api.renameDocument(d.id, title); await onChange(); } catch (err) { onError(err); }
   }
 
   async function remove(d: DocumentItem) {
-    if (!confirm(`Delete "${d.title}"?\n\nAll versions and all text extracted from it are permanently deleted. Past answers that quoted it will be removed from your conversations.`)) return;
+    const ok = await dialog.confirm({
+      title: `Delete "${d.title}"?`,
+      message: (
+        <ul className="list-disc space-y-1 pl-5">
+          <li>All {d.versions.length > 1 ? `${d.versions.length} versions` : "versions"} and all text taken from it are permanently deleted.</li>
+          <li>Past answers that quoted it are removed from your conversations.</li>
+          <li>This can&apos;t be undone.</li>
+        </ul>
+      ),
+      confirmLabel: "Delete document",
+      danger: true,
+    });
+    if (!ok) return;
     try { await api.deleteDocument(d.id); await onChange(); } catch (err) { onError(err); }
   }
 
