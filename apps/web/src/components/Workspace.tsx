@@ -1,18 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { api, ApiError, type Conversation, type DocumentItem, type User } from "@/lib/api";
 import { DocumentsPanel } from "./DocumentsPanel";
 import { ChatView } from "./ChatView";
 import { DialogProvider, useDialog } from "./Dialog";
+
+/**
+ * Leaving the signed-in area must be a full page load. With cacheComponents, Next keeps visited
+ * pages mounted (hidden) during client navigation, so this user's documents and chats would stay
+ * in memory and could flash on screen for the next person who signs in on this browser.
+ */
+function leaveTo(path: string) {
+  window.location.replace(path);
+}
 
 export function Workspace() {
   return <DialogProvider><WorkspaceInner /></DialogProvider>;
 }
 
 function WorkspaceInner() {
-  const router = useRouter();
   const dialog = useDialog();
   const accountMenu = useRef<HTMLDetailsElement>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -23,9 +30,9 @@ function WorkspaceInner() {
   const [error, setError] = useState<string | null>(null);
 
   const onAuthError = useCallback((err: unknown) => {
-    if (err instanceof ApiError && err.status === 401) router.replace("/login");
+    if (err instanceof ApiError && err.status === 401) leaveTo("/login");
     else setError((err as Error).message);
-  }, [router]);
+  }, []);
 
   const refreshDocuments = useCallback(async () => {
     try {
@@ -78,7 +85,7 @@ function WorkspaceInner() {
 
   async function logout() {
     await api.logout().catch(() => {});
-    router.replace("/login");
+    leaveTo("/login");
   }
 
   async function deleteAccount() {
@@ -91,7 +98,7 @@ function WorkspaceInner() {
       mustMatch: "DELETE",
     });
     if (typed !== "DELETE") return;
-    try { await api.deleteAccount(); router.replace("/signup"); } catch (err) { onAuthError(err); }
+    try { await api.deleteAccount(); leaveTo("/signup"); } catch (err) { onAuthError(err); }
   }
 
   if (!user) return <div className="grid h-full place-items-center text-sm text-stone-500">Loading…</div>;

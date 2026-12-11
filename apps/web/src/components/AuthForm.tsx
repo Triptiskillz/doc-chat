@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -11,6 +11,18 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const succeeded = useRef(false);
+
+  // Next keeps this page mounted (hidden) after navigating away, so without this the button would
+  // still say "Please wait…" when the user comes back after signing out. Reset after a successful
+  // sign-in only; a half-typed form is left alone.
+  useLayoutEffect(() => () => {
+    if (!succeeded.current) return;
+    succeeded.current = false;
+    setBusy(false);
+    setPassword("");
+    setError(null);
+  }, []);
   const isSignup = mode === "signup";
 
   async function submit(e: FormEvent) {
@@ -19,6 +31,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setError(null);
     try {
       await (isSignup ? api.signup(email, password) : api.login(email, password));
+      succeeded.current = true;
       router.replace("/app");
     } catch (err) {
       setError((err as Error).message);
