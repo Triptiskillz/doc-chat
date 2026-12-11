@@ -9,6 +9,8 @@ and search, a local embedding model, and either Claude (Opus 5.5) or a local mod
 
 **Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway, answering with gpt-oss-120b via Groq)
 
+**Demo video:** https://drive.google.com/file/d/1yMBj15z73Px289GGzImSUjH1f6q0sWqd/view
+
 ## Run it
 
 You need Docker, plus either an Anthropic API key or a local model.
