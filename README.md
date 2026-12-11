@@ -171,7 +171,10 @@ Each answer gets a status the UI shows:
    answer although the answer is in the document. The similarity floor was tuned on English with a small model.
 6. **"Gone" has limits.** Deletion removes data from the live database, but database backups and
    Anthropic's API retention period still hold copies for a while. The privacy policy has to say so.
-7. **Scale and cost.** One ingestion process per server, and no per-user spending limit beyond a request
+7. **The live demo runs on a free tier.** Groq's free tier limits requests and tokens per minute and per
+   day. If several reviewers ask many questions at once, some get "the AI service is busy, wait a minute".
+   A paid key (Groq or Anthropic) removes this; it's one variable on the server.
+8. **Scale and cost.** One ingestion process per server, and no per-user spending limit beyond a request
    rate limit. A large upload burst queues; one heavy user could run up model costs.
 
 ## AI setup
