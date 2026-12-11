@@ -33,76 +33,88 @@ something was wrong or didn't fit my situation.
 My messages to Claude Code, paraphrased into clear wording (the originals were shorter and more
 informal; the meaning is unchanged), with what the AI did and what I checked or decided.
 
-### 0. First session: the backend
-I started in a separate folder (`doc-chat`), where Claude Code scaffolded the monorepo and built the
-backend: sign-up, document processing, hybrid search and grounded answers, with tests (the first two
-commits in the history). The session ended before the main screen was built, so I continued below.
+### 1. Understand the task
+> **Prompt:** *(full take-home brief)* "Here is the take-home task. Summarise what it is and what needs
+> to be done."
 
-### 1. Build it
-> **Prompt:** *(full take-home brief)* "Here is the brief. Continue the existing project in the ViralLens folder and build the first version you would ship."
+- **AI:** Summarised the goal (sign up, upload documents, chat with them using RAG), the required
+  stack, the six user concerns, and the deliverables (repo, run method, README, AI setup, demo video).
+- **I checked:** that the summary covered every user concern and every deliverable before going on.
 
-- **AI:** Reviewed the work from my first session (backend, tests), moved it into this folder,
-  restored files that had been deleted by accident, and built the missing parts: the main screen
-  (documents, chat, citations), Docker setup, README and CLAUDE.md.
+### 2. Choose the approach
+> **Prompt:** "Build it with RAG. Use a Next.js and Tailwind CSS frontend, an Express backend, and
+> TypeScript throughout."
+
+- **AI:** Proposed the design: Postgres with pgvector for documents and vectors, local embeddings,
+  hybrid search (vector + keyword), document versions, and answers that must cite the passages they
+  come from.
+
+### 3. Give all the requirements
+> **Prompt:** "Here are all the requirements: the six user concerns and the deliverables from the
+> brief. Build the app to meet every one of them, and test it."
+
+- **AI:** Set up the project and built the backend first (sign-up, document processing, search,
+  answers with citations), with tests for each user concern: a second user can't see anything; after
+  a new version, the old text is gone from the database; after deletion, nothing remains; an
+  off-topic question returns "not found". (First two commits.)
+
+### 4. Finish building and test the whole app
+> **Prompt:** "Continue the project in the ViralLens folder and finish the first version you would ship."
+
+- **AI:** Moved the work into this folder, built the main screen (documents, chat, citations), the
+  Docker setup, README and CLAUDE.md, then ran the real app end to end.
 - **Caught:** Running the real app showed every sign-up and upload was blocked: the security-check
-  bug described below. Also the Docker container crashed on start; fixed by moving the model cache.
+  bug described below. The Docker container also crashed on start; fixed by moving the model cache.
 
-### 2. Run without a paid API key
+### 5. Run without a paid API key
 > **Prompt:** "Add support for a local LLM, so the app can answer questions without a paid API key."
-
-- **AI:** Added Ollama as an option. Since local models can't produce verified citations like
-  Claude's API does, it numbered every passage line (`S2.L3`); the model must cite those ids, and the
-  server checks each one and takes the quote from the document, so the model can't invent a quote.
-- **I decided:** Keep Claude as the default and the local model as an option.
-
 > **Prompt:** "Install the local model runtime and a suitable model on this machine."
 
-- **AI:** Installed Ollama and downloaded `qwen2.5:14b`, which fits my 24 GB Mac.
+- **AI:** Added Ollama as an option and installed `qwen2.5:14b`. Since local models can't produce
+  verified citations like Claude's API does, every passage line gets an id (`S2.L3`); the model must
+  cite those ids, and the server checks each one and takes the quote from the document, so the
+  model can't invent a quote.
 
-### 3. Make it reachable for reviewers
-> **Prompt:** "The brief asks for a deployed URL or one command that starts everything. What's the best way to provide that?"
+### 6. Host it
+> **Prompt:** "The brief asks for a deployed URL or one command that starts everything. What's the
+> best way to provide that?"
 > **Prompt:** "Host the app live and set up the deployment."
 
-- **AI:** Explained both options and recommended a URL, since reviewers want to sign up and try it.
-  Installed the GitHub and Railway CLIs; I signed in to both myself.
-- **AI:** Created the private GitHub repo and a Railway project with 3 services. For the database it
+- **AI:** Recommended a live URL plus the existing one-command Docker setup. Created the GitHub repo
+  and a Railway project with 3 services; I signed in to GitHub and Railway myself. For the database it
   chose the official pgvector image over community templates (unknown authors holding user data),
-  kept the database and API private, and generated the secrets without printing them.
+  kept the database and API private, and generated secrets without printing them.
 
-### 4. No API key → free provider
+### 7. A free AI provider for the live site
 > **Prompt:** "I don't have an Anthropic API key. Which other LLM API can the app use? Add support for it."
-
-- **AI:** Compared options: Groq (free, no card), Google Gemini (free tier may use data for
-  training, which conflicts with "my documents are private"), and running the model on Railway (no
-  GPU, too slow). Recommended Groq and added an "OpenAI-compatible" provider.
-- **I did:** Created the Groq account and key myself.
-
 > **Prompt:** *(shared the Groq key)* "Configure this key for the live deployment."
 
-- **AI:** Tested the key against two models before deploying and found the one it had picked
-  (Llama 3.3 70B) isn't available on my free account; switched to `openai/gpt-oss-120b`, deployed,
-  and ran a full live check (answer → new version → delete). It told me to rotate the key because
-  I had pasted it in the chat.
+- **AI:** Compared Groq (free, no card), Google Gemini (free tier may use data for training, which
+  conflicts with "my documents are private") and running a model on Railway (no GPU, too slow), and
+  added Groq. I created the Groq account and key myself.
+- **Caught:** It tested the key before deploying and found the model it had picked (Llama 3.3 70B)
+  isn't available on my free account; switched to `openai/gpt-oss-120b`. It ran a live check (answer
+  → new version → delete) and told me to rotate the key because I had pasted it in the chat.
 
-### 5. Check against the brief
+### 8. Check against the brief
 > **Prompt:** *(full brief)* "Check the app against every requirement in the brief and list anything missing."
 
 - **AI:** Went through every requirement and user concern, marked what was done and what only I
   could do (the demo video), and added a missing risk to the README (free-tier limits during review).
 
-### 6. Better answers
+### 9. Check accuracy
 > **Prompt:** "Improve the accuracy of the chat answers."
 
 - **AI:** Measured first instead of guessing. Built an evaluation set (`apps/api/eval/`): a handbook
   PDF with a 45-row table across pages, plus distractor documents that reuse the same words with
   different numbers, and 19 questions with known answers.
-- **Found:** Retrieval was already finding the right passage 17/17, so it left that alone. The
-  problems were in answering: the Groq model writes citations in a different bracket style (only
-  3/17 citations worked, and correct answers were flagged as uncited), and the free tier's limit
-  of 8,000 tokens per minute failed most questions asked quickly.
+- **Found:** Retrieval already found the right passage 17/17, so it left that alone. The problems were
+  in answering: the Groq model writes citations in a different bracket style (only 3/17 citations
+  worked, and correct answers were flagged as uncited), and the free tier's limit of 8,000 tokens per
+  minute failed most questions asked quickly.
 - **Result:** Fixed both. **7/19 → 19/19 correct, 3/17 → 17/17 cited.** The local model also scored 19/19.
 
-### 7. Publish
+### 10. Publish
 > **Prompt:** "Make the GitHub repository public."
 
 - **AI:** Scanned the whole commit history for keys and passwords first (none found), then made it public.
