@@ -178,6 +178,74 @@ export async function streamAnswerLocal(args: {
   return { segments, sources, refused: false };
 }
 
+/**
+ * Same citation scheme over any OpenAI-compatible chat API (Groq, OpenRouter, Together, ...).
+ * Passages are sent to that provider, so the README's privacy notes apply.
+ */
+export async function streamAnswerOpenAICompatible(args: {
+  question: string;
+  history: HistoryTurn[];
+  chunks: RetrievedChunk[];
+  sources: SourceRef[];
+  notFound: string;
+  onEvent: (e: AnswerEvent) => void;
+  signal?: AbortSignal;
+}): Promise<{ segments: Segment[]; sources: SourceRef[]; refused: boolean }> {
+  const { question, history, chunks, sources, notFound, onEvent, signal } = args;
+  if (!config.LLM_API_KEY) throw new LocalModelError("The AI service isn't configured on this server (LLM_API_KEY is missing).");
+  const messages = [
+    { role: "system", content: localSystemPrompt(notFound) },
+    ...history.map((h) => ({ role: h.role, content: h.content })),
+    { role: "user", content: `Passages from my documents:\n\n${formatPassages(chunks)}\n\nQuestion: ${question}` },
+  ];
+
+  let res: Response;
+  try {
+    res = await fetch(`${config.LLM_BASE_URL.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.LLM_API_KEY}` },
+      body: JSON.stringify({ model: config.LLM_MODEL, messages, stream: true, temperature: 0, max_tokens: 4000 }),
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new LocalModelError("The AI service couldn't be reached. Please try again.", (err as Error).message);
+  }
+  if (!res.ok || !res.body) {
+    const body = await res.text().catch(() => "");
+    const msg =
+      res.status === 401 || res.status === 403 ? "The AI service isn't configured on this server (the LLM_API_KEY was rejected)."
+      : res.status === 429 ? "The AI service is busy or its free-tier limit was reached. Wait a minute and try again."
+      : res.status === 404 ? `The AI model "${config.LLM_MODEL}" isn't available from this provider.`
+      : `The AI service returned an error (${res.status}). Please try again.`;
+    throw new LocalModelError(msg, `${res.status} ${body.slice(0, 200)}`);
+  }
+
+  const parser = createCitationParser(sources, chunks, onEvent);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += value;
+    let nl: number;
+    while ((nl = buf.indexOf("\n")) !== -1) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") continue;
+      const msg = JSON.parse(data) as { choices?: { delta?: { content?: string } }[]; error?: { message?: string } };
+      if (msg.error) throw new LocalModelError("The AI service returned an error. Please try again.", msg.error.message);
+      const text = msg.choices?.[0]?.delta?.content;
+      if (text) parser.push(text);
+    }
+  }
+  const { segments, invalidCitations } = parser.end();
+  if (invalidCitations) console.warn("model cited ids that don't exist", { count: invalidCitations });
+  return { segments, sources, refused: false };
+}
+
 /** Startup check, so a missing model shows up in the logs rather than on the first question. */
 export async function checkLocalModel(): Promise<string | null> {
   try {

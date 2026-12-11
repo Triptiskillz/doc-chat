@@ -7,7 +7,7 @@ it says so instead of guessing.
 Next.js 16 + Tailwind 4 frontend, Express 5 backend, all TypeScript. Postgres + pgvector for storage
 and search, a local embedding model, and either Claude (Opus 5.5) or a local model (via Ollama) for answers.
 
-**Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway with Claude)
+**Live:** https://web-production-61e3d268.up.railway.app (sign up with any email; deployed on Railway, answering with Llama 3.3 70B via Groq)
 
 ## Run it
 
@@ -18,6 +18,10 @@ cp .env.example .env
 # Fill in JWT_SECRET (e.g. `openssl rand -hex 32`) and ANTHROPIC_API_KEY
 docker compose up --build
 ```
+
+**Or use a free API (Groq):** get a key at console.groq.com, then in `.env` set
+`LLM_PROVIDER=openai_compatible` and `LLM_API_KEY=<key>` (model `llama-3.3-70b-versatile` by default).
+Any other OpenAI-compatible API works by also setting `LLM_BASE_URL` and `LLM_MODEL`.
 
 **Or run fully local (no API key, nothing leaves your machine):**
 
@@ -115,7 +119,9 @@ Each answer gets a status the UI shows:
 - **Refuse before asking.** If retrieval finds nothing above the floor, the model is never called, so it
   can't fill the gap from general knowledge. The trade-off: some answerable questions phrased very
   differently from the document get "not found". I chose that over confident wrong answers.
-- **Two answer providers.** Claude gives the best answers and real API citations. The local option
+- **Three answer providers.** Claude gives the best answers and real API citations. Any
+  OpenAI-compatible API (Groq by default, used by the live demo because it has a free tier) and local
+  Ollama use the validated line-id citations described above. The local option
   (`LLM_PROVIDER=ollama`) means no document text ever leaves the machine, which some users will need,
   at the cost of answer quality: a 7-14B model follows "only use the passages" and "cite every claim"
   less reliably and reads complex tables less accurately. Citation ids are validated either way.
@@ -155,7 +161,7 @@ Each answer gets a status the UI shows:
    the mitigation; it doesn't remove the risk. An evaluation set of real questions is the next thing to build.
 2. **PDF layout heuristics.** Multi-column pages, rotated tables and tables without visible gaps can
    be flattened in the wrong order, and bad parsing produces confident answers from scrambled text.
-3. **Local models are weaker.** With `LLM_PROVIDER=ollama`, expect more "not found" answers, more
+3. **Open models are weaker.** With Groq or `LLM_PROVIDER=ollama`, and more so with small local models, expect more "not found" answers, more
    uncited (flagged) answers, and more misread tables than with Claude. Small models are also easier to
    steer with instructions planted in a document.
 4. **Prompt injection from third-party documents** can't be fully prevented. It's contained (document

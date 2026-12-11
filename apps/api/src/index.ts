@@ -11,6 +11,8 @@ async function main() {
   if (config.LLM_PROVIDER === "ollama") {
     const problem = await checkLocalModel();
     console.log(problem ? `WARNING: ${problem}` : `answering with local model ${config.OLLAMA_MODEL}`);
+  } else if (config.LLM_PROVIDER === "openai_compatible") {
+    console.log(config.LLM_API_KEY ? `answering with ${config.LLM_MODEL} via ${config.LLM_BASE_URL}` : "WARNING: LLM_API_KEY is not set: questions will fail until it is.");
   } else if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     console.warn("ANTHROPIC_API_KEY is not set: uploads will work, but questions will fail until it is.");
   }

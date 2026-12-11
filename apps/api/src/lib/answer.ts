@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.js";
 import type { RetrievedChunk } from "./retrieval.js";
-import { streamAnswerLocal } from "./answer-local.js";
+import { streamAnswerLocal, streamAnswerOpenAICompatible } from "./answer-local.js";
 
 export const NOT_FOUND_PHRASE = "I couldn't find this in your documents.";
 
@@ -78,6 +78,9 @@ export async function streamAnswer(args: {
 }): Promise<{ segments: Segment[]; sources: SourceRef[]; refused: boolean }> {
   if (config.LLM_PROVIDER === "ollama") {
     return streamAnswerLocal({ ...args, sources: toSourceRefs(args.chunks), notFound: NOT_FOUND_PHRASE });
+  }
+  if (config.LLM_PROVIDER === "openai_compatible") {
+    return streamAnswerOpenAICompatible({ ...args, sources: toSourceRefs(args.chunks), notFound: NOT_FOUND_PHRASE });
   }
   return streamAnswerClaude(args);
 }

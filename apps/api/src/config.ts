@@ -8,8 +8,12 @@ const schema = z.object({
   // Credentials for Claude are resolved by the SDK (ANTHROPIC_API_KEY etc.); we only check presence for a clear error.
   ANTHROPIC_API_KEY: z.string().optional(),
   CLAUDE_MODEL: z.string().default("claude-opus-5-5"),
-  // "anthropic" (Claude) or "ollama" (a local model; no document text leaves the machine).
-  LLM_PROVIDER: z.enum(["anthropic", "ollama"]).default("anthropic"),
+  // anthropic: Claude. ollama: a local model (no document text leaves the machine).
+  // openai_compatible: any OpenAI-style chat API, e.g. Groq (default URL below), OpenRouter, Together.
+  LLM_PROVIDER: z.enum(["anthropic", "ollama", "openai_compatible"]).default("anthropic"),
+  LLM_BASE_URL: z.string().default("https://api.groq.com/openai/v1"),
+  LLM_API_KEY: z.string().optional(),
+  LLM_MODEL: z.string().default("llama-3.3-70b-versatile"),
   OLLAMA_URL: z.string().default("http://localhost:11434"),
   OLLAMA_MODEL: z.string().default("qwen2.5:14b"),
   EMBEDDING_MODEL: z.string().default("Xenova/bge-small-en-v1.5"),
