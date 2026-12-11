@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { pool, withTx } from "../db/pool.js";
 import { requireUser, userId } from "../lib/auth.js";
+import { LocalModelError } from "../lib/answer-local.js";
 import { retrieve, type RetrievedChunk } from "../lib/retrieval.js";
 import { classifyAnswer, NOT_FOUND_PHRASE, streamAnswer, type HistoryTurn, type Segment, type SourceRef } from "../lib/answer.js";
 
@@ -194,7 +195,8 @@ chatRouter.post("/:id/messages", askLimiter, async (req, res) => {
   } catch (err) {
     if (abort.signal.aborted) return;
     let message = "Something went wrong while answering. Please try again.";
-    if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.CredentialsError) message = "The AI service isn't configured on this server (invalid or missing ANTHROPIC_API_KEY).";
+    if (err instanceof LocalModelError) message = err.userMessage;
+    else if (err instanceof Anthropic.AuthenticationError || err instanceof Anthropic.CredentialsError) message = "The AI service isn't configured on this server (invalid or missing ANTHROPIC_API_KEY).";
     else if (err instanceof Anthropic.RateLimitError) message = "The AI service is busy right now. Please try again in a minute.";
     else if (err instanceof Anthropic.APIError) message = `The AI service returned an error (${err.status ?? "network"}). Please try again.`;
     console.error("answer failed", { err: (err as Error).message });

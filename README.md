@@ -5,17 +5,29 @@ language. Every answer shows the exact passages it came from. If the answer isn'
 it says so instead of guessing.
 
 Next.js 16 + Tailwind 4 frontend, Express 5 backend, all TypeScript. Postgres + pgvector for storage
-and search, a local embedding model, and Claude (Opus 5.5) for answers.
+and search, a local embedding model, and either Claude (Opus 5.5) or a local model (via Ollama) for answers.
 
 ## Run it
 
-You need Docker and an Anthropic API key.
+You need Docker, plus either an Anthropic API key or a local model.
 
 ```bash
 cp .env.example .env
-# Fill in ANTHROPIC_API_KEY, and JWT_SECRET (e.g. `openssl rand -hex 32`)
+# Fill in JWT_SECRET (e.g. `openssl rand -hex 32`) and ANTHROPIC_API_KEY
 docker compose up --build
 ```
+
+**Or run fully local (no API key, nothing leaves your machine):**
+
+```bash
+# Install Ollama from https://ollama.com (macOS: `brew install ollama`), start it, then:
+ollama pull qwen2.5:14b          # ~9 GB download; needs ~16 GB RAM. Smaller: qwen2.5:7b
+# in .env: LLM_PROVIDER=ollama   (and OLLAMA_MODEL=qwen2.5:7b if you pulled that)
+docker compose up --build
+```
+
+Run Ollama natively rather than in Docker: on a Mac, Docker has no GPU access, so the model would run
+on the CPU and be far slower. The API container reaches it at `host.docker.internal:11434`.
 
 Open http://localhost:3000. If port 3000 is taken: `WEB_PORT=3005 docker compose up --build`.
 
@@ -63,11 +75,17 @@ codes, names, figures. Results below a similarity floor with no keyword match ar
 calibrated on bge-small: unrelated pairs scored 0.33–0.46, related ones 0.54+). Short follow-up questions
 are also searched with the previous question prepended.
 
-**Answering** (`apps/api/src/lib/answer.ts`): passages go to Claude as `search_result` content blocks with
+**Answering with Claude** (`apps/api/src/lib/answer.ts`): passages go to Claude as `search_result` content blocks with
 citations enabled, one text block per line so a citation can point at a single table row. The API
 returns the cited text verbatim; the UI shows those quotes under the answer, numbered, with document,
 version, page and section. The system prompt says to answer only from the passages, say what is missing,
 flag conflicts between sources, and treat document text as data rather than instructions.
+
+**Answering with a local model** (`apps/api/src/lib/answer-local.ts`): local models have no API-level
+citations, so every passage line gets an id (`S2.L3` = passage 2, line 3) and the model must cite those
+ids after each claim. As the answer streams, the server checks each id, drops ones that don't exist,
+and takes the quote from the stored passage line. So the model picks which line it cites, but the quote
+the user sees always comes from the document. Text left without a valid citation is flagged, as with Claude.
 
 Each answer gets a status the UI shows:
 - **answered**: has at least one citation
@@ -95,6 +113,10 @@ Each answer gets a status the UI shows:
 - **Refuse before asking.** If retrieval finds nothing above the floor, the model is never called, so it
   can't fill the gap from general knowledge. The trade-off: some answerable questions phrased very
   differently from the document get "not found". I chose that over confident wrong answers.
+- **Two answer providers.** Claude gives the best answers and real API citations. The local option
+  (`LLM_PROVIDER=ollama`) means no document text ever leaves the machine, which some users will need,
+  at the cost of answer quality: a 7-14B model follows "only use the passages" and "cite every claim"
+  less reliably and reads complex tables less accurately. Citation ids are validated either way.
 - **Local embeddings (bge-small-en-v1.5).** No second vendor sees the documents, no per-upload cost, and
   it runs on a laptop. The trade-off is retrieval quality, mainly for non-English text; hybrid keyword
   search makes up some of the gap.
@@ -131,14 +153,17 @@ Each answer gets a status the UI shows:
    the mitigation; it doesn't remove the risk. An evaluation set of real questions is the next thing to build.
 2. **PDF layout heuristics.** Multi-column pages, rotated tables and tables without visible gaps can
    be flattened in the wrong order, and bad parsing produces confident answers from scrambled text.
-3. **Prompt injection from third-party documents** can't be fully prevented. It's contained (document
+3. **Local models are weaker.** With `LLM_PROVIDER=ollama`, expect more "not found" answers, more
+   uncited (flagged) answers, and more misread tables than with Claude. Small models are also easier to
+   steer with instructions planted in a document.
+4. **Prompt injection from third-party documents** can't be fully prevented. It's contained (document
    text never becomes instructions, the model has no tools, and output is only shown to the same user)
    and flagged, but a crafted document could still bias an answer.
-4. **Retrieval misses.** If the relevant passage isn't retrieved, the user gets "not found" or a partial
+5. **Retrieval misses.** If the relevant passage isn't retrieved, the user gets "not found" or a partial
    answer although the answer is in the document. The similarity floor was tuned on English with a small model.
-5. **"Gone" has limits.** Deletion removes data from the live database, but database backups and
+6. **"Gone" has limits.** Deletion removes data from the live database, but database backups and
    Anthropic's API retention period still hold copies for a while. The privacy policy has to say so.
-6. **Scale and cost.** One ingestion process per server, and no per-user spending limit beyond a request
+7. **Scale and cost.** One ingestion process per server, and no per-user spending limit beyond a request
    rate limit. A large upload burst queues; one heavy user could run up model costs.
 
 ## AI setup
@@ -153,7 +178,7 @@ Each answer gets a status the UI shows:
 apps/api/src/
   routes/       auth.ts, documents.ts (upload, versions, delete), chat.ts (ask over SSE)
   ingest/       parse.ts (PDF/DOCX/text/CSV), chunk.ts, pipeline.ts (index + version swap), queue.ts, injection.ts
-  lib/          retrieval.ts (hybrid search), answer.ts (Claude + citations), embed.ts, auth.ts
+  lib/          retrieval.ts (hybrid search), answer.ts (Claude + citations), answer-local.ts (Ollama + validated citations), embed.ts, auth.ts
   db/           schema.sql, migrate.ts
 apps/api/test/  api.test.ts (isolation, versions, deletion, not-found), pdf.test.ts, chunk.test.ts
 apps/web/src/

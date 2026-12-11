@@ -27,9 +27,15 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (see .env.example)}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-opus-5-5}
+      # LLM_PROVIDER=ollama answers with a local model running on the host (see README).
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:14b}
       WEB_ORIGIN: http://localhost:3000
     volumes:
       - models:/models
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # lets Linux reach Ollama on the host, as Docker Desktop does
     depends_on:
       db:
         condition: service_healthy

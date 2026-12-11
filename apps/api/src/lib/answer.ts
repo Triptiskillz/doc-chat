@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.js";
 import type { RetrievedChunk } from "./retrieval.js";
+import { streamAnswerLocal } from "./answer-local.js";
 
 export const NOT_FOUND_PHRASE = "I couldn't find this in your documents.";
 
@@ -75,12 +76,29 @@ export async function streamAnswer(args: {
   onEvent: (e: AnswerEvent) => void;
   signal?: AbortSignal;
 }): Promise<{ segments: Segment[]; sources: SourceRef[]; refused: boolean }> {
-  const { question, history, chunks, onEvent, signal } = args;
-  const sources: SourceRef[] = chunks.map((c, i) => ({
+  if (config.LLM_PROVIDER === "ollama") {
+    return streamAnswerLocal({ ...args, sources: toSourceRefs(args.chunks), notFound: NOT_FOUND_PHRASE });
+  }
+  return streamAnswerClaude(args);
+}
+
+function toSourceRefs(chunks: RetrievedChunk[]): SourceRef[] {
+  return chunks.map((c, i) => ({
     index: i + 1, chunkId: c.id, documentId: c.documentId, versionId: c.versionId, versionNo: c.versionNo,
     title: c.title, filename: c.filename, pageStart: c.pageStart, pageEnd: c.pageEnd, heading: c.heading,
     excerpt: c.content, quotes: [],
   }));
+}
+
+async function streamAnswerClaude(args: {
+  question: string;
+  history: HistoryTurn[];
+  chunks: RetrievedChunk[];
+  onEvent: (e: AnswerEvent) => void;
+  signal?: AbortSignal;
+}): Promise<{ segments: Segment[]; sources: SourceRef[]; refused: boolean }> {
+  const { question, history, chunks, onEvent, signal } = args;
+  const sources = toSourceRefs(chunks);
 
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...history.map((h) => ({ role: h.role, content: h.content })),
